@@ -59,7 +59,29 @@ class FileBrowser {
         this.updateDeleteDirectoryButton(files);
         
         if (files.length === 0) {
-            contentElement.innerHTML = '<div class="loading">此目录为空</div>';
+            // 空目录：停止任何 loading 动画，渲染明确空状态卡片
+            contentElement.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-state-icon">📚</div>
+                    <h3>知识库为空</h3>
+                    <p>请上传文档开始构建您的智能问答知识库</p>
+                    <button class="empty-state-upload-btn" onclick="document.getElementById('upload-btn').click()">
+                        <span>⬆</span> 立即上传文件
+                    </button>
+                    <div class="empty-state-types">
+                        <div class="empty-state-types-title">支持的文件类型</div>
+                        <div class="empty-state-type-grid">
+                            <span class="empty-state-type-chip">📄 PDF</span>
+                            <span class="empty-state-type-chip">📝 Word (.docx)</span>
+                            <span class="empty-state-type-chip">📊 Excel (.xlsx / .xls)</span>
+                            <span class="empty-state-type-chip">🎯 PowerPoint (.pptx)</span>
+                            <span class="empty-state-type-chip">📋 Markdown (.md)</span>
+                            <span class="empty-state-type-chip">📃 文本 (.txt)</span>
+                            <span class="empty-state-type-chip">🖼️ 图片（需服务器 MinerU）</span>
+                        </div>
+                    </div>
+                </div>
+            `;
             return;
         }
 
@@ -181,8 +203,8 @@ class FileBrowser {
         this.showUploadingFiles(files);
 
         try {
-            // 发送上传请求
-            const response = await fetch('/api/upload', {
+            // 发送上传请求（MildocAuth.authFetch 自动带 JWT）
+            const response = await MildocAuth.authFetch('/api/upload', {
                 method: 'POST',
                 body: formData
             });
@@ -437,7 +459,7 @@ class FileBrowser {
         confirmBtn.textContent = '创建中...';
         
         try {
-            const response = await fetch('/api/create-directory', {
+            const response = await MildocAuth.authFetch('/api/create-directory', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -520,7 +542,7 @@ class FileBrowser {
         confirmBtn.textContent = '删除中...';
         
         try {
-            const response = await fetch('/api/delete-directory', {
+            const response = await MildocAuth.authFetch('/api/delete-directory', {
                 method: 'DELETE',
                 headers: {
                     'Content-Type': 'application/json',

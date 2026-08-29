@@ -10,13 +10,25 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 .venv/
+.venv-eval/
+.venv-vlm/
 venv/
+
+# ===== 前端构建产物 & 依赖 =====
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+coverage/
 
 # ===== 日志 & 本地数据库 =====
 *.log
+logs/
 *.db
 *.sqlite
 messages.db
+reports/
 
 # ===== 编辑器 / 系统 =====
 .DS_Store

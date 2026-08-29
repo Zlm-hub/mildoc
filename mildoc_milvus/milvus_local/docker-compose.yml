@@ -21,11 +21,11 @@ services:
     container_name: milvus-minio
     image: minio/minio:RELEASE.2024-12-18T13-15-44Z
     environment:
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
+      MINIO_ACCESS_KEY: localminioadmin
+      MINIO_SECRET_KEY: localminioadmin
     ports:
-      - "9001:9001"
-      - "9000:9000"
+      - "19001:9001"
+      - "19000:9000"
     volumes:
       - ${DOCKER_VOLUME_DIRECTORY:-.}/volumes/minio:/minio_data
     command: minio server /minio_data --console-address ":9001"
@@ -44,6 +44,8 @@ services:
     environment:
       ETCD_ENDPOINTS: etcd:2379
       MINIO_ADDRESS: minio:9000
+      MINIO_ACCESS_KEY_ID: localminioadmin
+      MINIO_SECRET_ACCESS_KEY: localminioadmin
       MQ_TYPE: woodpecker
       # milvus 账号权限
       COMMON_SECURITY_AUTHORIZATION_ENABLED: true
@@ -59,8 +61,8 @@ services:
       timeout: 20s
       retries: 3
     ports:
-      - "19530:19530"
-      - "9091:9091"
+      - "19531:19530"
+      - "19091:9091"
     depends_on:
       - "etcd"
       - "minio"

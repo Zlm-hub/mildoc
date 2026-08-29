@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from langchain_milvus import Milvus
 from langchain_openai import ChatOpenAI
 from langchain_community.callbacks.manager import get_openai_callback
+from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
 from config import Config
 from rerank_service import get_rerank_service
 
@@ -25,8 +26,6 @@ logger = logging.getLogger(__name__)
 # Langfuse 3+：CallbackHandler 在 langfuse.langchain，不再使用 langfuse.callback
 langfuse_handler = None
 if Config.LANGFUSE_ENABLE:
-    from langfuse.langchain import CallbackHandler as LangfuseCallbackHandler
-
     # SDK 读取 LANGFUSE_HOST；项目配置用的是 LANGFUSE_BASE_URL
     if Config.LANGFUSE_PUBLIC_KEY:
         os.environ.setdefault("LANGFUSE_PUBLIC_KEY", Config.LANGFUSE_PUBLIC_KEY)

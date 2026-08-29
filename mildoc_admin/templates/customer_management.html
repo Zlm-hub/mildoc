@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block title %}客户管理 - MilDoc 管理后台{% endblock %}
+
+{% block content %}
+<div class="customer-page">
+  <div class="page-header">
+    <div>
+      <h2 class="page-title">客户管理</h2>
+      <p class="page-sub">管理通过 mildoc_web 自助注册的客户账号，可禁用异常账号。</p>
+    </div>
+    <div class="page-stats">
+      <span class="stat">总计 <b id="stat-total">-</b></span>
+      <span class="stat">正常 <b id="stat-active">-</b></span>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" data-status="all">全部</button>
+    <button class="filter-btn" data-status="1">正常</button>
+    <button class="filter-btn" data-status="0">已禁用</button>
+    <span class="refresh-btn" id="refresh-btn" title="刷新">&#8635;</span>
+  </div>
+
+  <div class="customer-table-wrap">
+    <table class="customer-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>用户名</th>
+          <th>昵称</th>
+          <th>邮箱</th>
+          <th>状态</th>
+          <th>注册时间</th>
+          <th>最近登录</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="customer-tbody">
+        <tr><td colspan="8" class="table-empty">加载中...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<style>
+  .customer-page { max-width: 1100px; margin: 0 auto; padding: 8px 4px 40px; }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 20px; }
+  .page-title { font-size: 1.5rem; font-weight: 700; color: var(--text); margin: 0 0 4px; }
+  .page-sub { color: var(--text-muted); font-size: .9rem; margin: 0; }
+  .page-stats .stat { margin-left: 16px; color: var(--text-muted); font-size: .9rem; }
+  .page-stats b { color: var(--primary); }
+
+  .filter-bar { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+  .filter-btn {
+    padding: 7px 16px; border: 1px solid var(--border); background: var(--surface);
+    border-radius: 8px; cursor: pointer; font-size: .88rem; color: var(--text-muted);
+    transition: all .2s;
+  }
+  .filter-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .filter-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .refresh-btn { margin-left: auto; cursor: pointer; font-size: 1.2rem; color: var(--text-muted); }
+  .refresh-btn:hover { color: var(--primary); }
+
+  .customer-table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .customer-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  .customer-table th { text-align: left; padding: 12px 16px; background: #f8fafc; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+  .customer-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .customer-table tr:last-child td { border-bottom: none; }
+  .table-empty { text-align: center; color: var(--text-muted); padding: 30px; }
+
+  .status-badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: .8rem; font-weight: 600; }
+  .status-on { background: #dcfce7; color: #16a34a; }
+  .status-off { background: #fee2e2; color: #dc2626; }
+
+  .action-btn {
+    padding: 5px 12px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--surface); cursor: pointer; font-size: .82rem; transition: all .2s;
+  }
+  .action-btn.disable { color: #dc2626; }
+  .action-btn.disable:hover { background: #fee2e2; border-color: #dc2626; }
+  .action-btn.enable { color: #16a34a; }
+  .action-btn.enable:hover { background: #dcfce7; border-color: #16a34a; }
+</style>
+
+<script>
+(function () {
+  const tbody = document.getElementById('customer-tbody');
+  const statTotal = document.getElementById('stat-total');
+  const statActive = document.getElementById('stat-active');
+  const refreshBtn = document.getElementById('refresh-btn');
+  let currentFilter = 'all';
+
+  function fmt(ts) {
+    if (!ts) return '-';
+    return ts.replace('T', ' ').slice(0, 19);
+  }
+
+  function render(rows) {
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="table-empty">暂无客户数据</td></tr>';
+      return;
+    }
+    tbody.innerHTML = rows.map(function (r) {
+      const on = r.status === 1;
+      const badge = on
+        ? '<span class="status-badge status-on">正常</span>'
+        : '<span class="status-badge status-off">已禁用</span>';
+      const btn = on
+        ? '<button class="action-btn disable" data-id="' + r.id + '" data-status="0">禁用</button>'
+        : '<button class="action-btn enable" data-id="' + r.id + '" data-status="1">启用</button>';
+      return '<tr>' +
+        '<td>' + r.id + '</td>' +
+        '<td>' + (r.username || '-') + '</td>' +
+        '<td>' + (r.nickname || '-') + '</td>' +
+        '<td>' + (r.email || '-') + '</td>' +
+        '<td>' + badge + '</td>' +
+        '<td>' + fmt(r.created_at) + '</td>' +
+        '<td>' + fmt(r.last_login_at) + '</td>' +
+        '<td>' + btn + '</td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  function load() {
+    let url = '/api/admin/customers';
+    if (currentFilter !== 'all') url += '?status=' + currentFilter;
+    MildocAuth.authFetch(url).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.success) { tbody.innerHTML = '<tr><td colspan="8" class="table-empty">加载失败：' + d.error + '</td></tr>'; return; }
+      render(d.customers);
+      statTotal.textContent = d.total;
+      statActive.textContent = d.active;
+    }).catch(function (e) {
+      tbody.innerHTML = '<tr><td colspan="8" class="table-empty">请求出错：' + e + '</td></tr>';
+    });
+  }
+
+  tbody.addEventListener('click', function (e) {
+    const btn = e.target.closest('.action-btn');
+    if (!btn) return;
+    const id = btn.dataset.id, status = btn.dataset.status;
+    MildocAuth.authFetch('/api/admin/customers/' + id + '/status', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({status: parseInt(status, 10)})
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) load(); else alert(d.error || '操作失败');
+    });
+  });
+
+  document.querySelectorAll('.filter-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.filter-btn').forEach(function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      currentFilter = b.dataset.status;
+      load();
+    });
+  });
+  refreshBtn.addEventListener('click', load);
+  load();
+})();
+</script>
+{% endblock %}

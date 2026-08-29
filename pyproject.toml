@@ -1,16 +1,19 @@
 [project]
 name = "mildoc"
 version = "1.1.0"
-description = "mildoc 是一个企业知识库管理系统。"
+description = "mildoc 是一个企业知识库管理系统（FastAPI 后端）。"
 readme = "README.md"
 requires-python = "==3.12.*"
 dependencies = [
     "alibabacloud-oss-v2==1.2.1",
     "aliyun-mns-sdk==1.3.0",
     "av==16.0.1",
-    "flask==3.1.2",
-    "flask-login==0.6.3",
-    "gunicorn==23.0.0",
+    # Web 框架：Flask -> FastAPI
+    "fastapi==0.115.6",
+    "uvicorn==0.32.1",
+    "python-multipart==0.0.12",   # FastAPI 文件上传（UploadFile）需要
+    "jinja2==3.1.4",              # FastAPI 模板渲染（登录页/文件浏览等）
+    "gunicorn==23.0.0",           # 服务器用 gunicorn -k uvicorn.workers.UvicornWorker
     "langchain==1.1.3",
     "langchain-community==0.4.1",
     "langchain-core==1.2.0",
@@ -19,6 +22,13 @@ dependencies = [
     "langchain-text-splitters==1.1.0",
     "langfuse==3.12.0",
     "markitdown[docx,pdf,pptx,xls,xlsx]==0.1.4",
+    # MinerU（服务器模式，本地不安装）：
+    #   本地开发不需要 MinerU，去掉以免 uv sync 拉 torch(~2.7GB) 卡住。
+    #   服务器启用步骤：
+    #     1) uv pip install "mineru[core]==2.7.0"
+    #     2) 部署 MinerU VLM 服务，并把地址写入 mildoc_index/.env 的
+    #        MINERU_SERVER_URL（如 http://127.0.0.1:8000）
+    #     3) 重启 mildoc_index，SimpleObjectParser 会自动注册 MinerUParser
     # "mineru[core]==2.7.0",
     "minio==7.2.20",
     "openai==2.11.0",
@@ -28,6 +38,12 @@ dependencies = [
     "python-dotenv==1.2.1",
     "pytz==2025.2",
     "requests==2.32.5",
+    # 用户与聊天记忆层（MySQL 存储）
+    "pymysql==1.1.1",
+    "pyjwt==2.10.1",
+    # PDF 内嵌图提取（布局感知图文混排）+ 图片归一化
+    "pymupdf==1.28.2",
+    "pillow==11.3.0",
 ]
 
 
@@ -35,3 +51,9 @@ dependencies = [
 name = "aliyun"
 url = "https://mirrors.aliyun.com/pypi/simple/"
 default = true
+
+# Pylance/Pyright 静态分析：把项目根加入 extraPaths，
+# 解决 docs/smoke_auth_memory.py 等脚本里 import mildoc_admin/mildoc_memory 飘红
+# （运行时通过模块级 sys.path.insert 已正确处理，仅 IDE 静态分析需要这个提示）
+[tool.pyright]
+extraPaths = ["."]

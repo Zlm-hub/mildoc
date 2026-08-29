@@ -1,10 +1,12 @@
 #!/bin/bash
-echo "Mildoc index Starting... "
+# MilDoc 文档索引服务启动 - 阿里云 OSS 存储版（Linux / macOS）
+# 仅当部署到阿里云、使用 OSS 而非 MinIO 时使用。
+set -e
+cd "$(dirname "$0")/.."
+
+echo "Mildoc index Starting (OSS)... "
 
 uv sync
 
-# 使用Minio作为存储
-# nohup uv run main.py --provider minio --mode listen >> mildoc_index_minio.log 2>&1 &
-
 # 使用阿里云 OSS 作为存储
-nohup uv run main.py --provider oss --mode listen >> mildoc_index_oss.log 2>&1 &
+nohup uv run python -m mildoc_index.main --provider oss --mode listen >> mildoc_index/logs/mildoc_index_oss.log 2>&1 &

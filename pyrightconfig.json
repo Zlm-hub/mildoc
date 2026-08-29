@@ -1,0 +1,14 @@
+{
+    "include": [
+        "mildoc_index",
+        "mildoc_web",
+        "mildoc_admin"
+    ],
+    "extraPaths": [
+        "."
+    ],
+    "pythonVersion": "3.12",
+    "reportMissingImports": "error",
+    "reportMissingTypeStubs": "none",
+    "typeCheckingMode": "basic"
+}

@@ -1,9 +1,10 @@
 #!/bin/bash
 echo "Mildoc Admin Starting... "
 
+cd "$(dirname "$0")/.."
 uv sync
 
-nohup uv run gunicorn --workers 1 --bind 0.0.0.0:8870 admin_app:app >> mildoc_admin.log 2>&1 &
+nohup uv run gunicorn -k uvicorn.workers.UvicornWorker --workers 1 --bind 0.0.0.0:8800 mildoc_admin.admin_app:app >> mildoc_admin.log 2>&1 &
 
 # 调试运行
-# uv run gunicorn --workers 1 --bind 0.0.0.0:8870 admin_app:app
+# uv run gunicorn -k uvicorn.workers.UvicornWorker --workers 1 --bind 0.0.0.0:8800 mildoc_admin.admin_app:app

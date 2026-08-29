@@ -1,0 +1,19 @@
+{
+  "name": "mildoc-web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MilDoc 客户智能问答前端（Vue 3 + Vite），只读复用 mildoc_wxkf 的 RAG 服务",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.4.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.0.0",
+    "vite": "^5.4.0"
+  }
+}

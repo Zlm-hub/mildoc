@@ -1,6 +1,6 @@
 import argparse
 
-from logger.logging import setup_logging
+from .logger.logging import setup_logging
 
 logger = setup_logging()
     
@@ -52,11 +52,11 @@ def main():
     try:
         # 创建监听器实例
         if args.provider == "oss":
-            from oss_event_handler import OSSEventHandler
+            from .oss_handler import OSSEventHandler
             listener = OSSEventHandler()
             logger.info(f"使用 OSS 最为对象存储提供商")
         else:
-            from minio_event_handler import MinioEventHandler
+            from .minio_handler import MinioEventHandler
             listener = MinioEventHandler()
             logger.info(f"默认使用 Minio 作为对象存储提供商")
         

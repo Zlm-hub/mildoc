@@ -1,15 +1,21 @@
 #!/bin/bash
+# MilDoc 文档索引服务启动（Linux / macOS）
+# 注意：main.py 使用相对导入，必须从「项目根」以模块方式启动（python -m），
+#       不能用 `uv run main.py`，否则报 relative import 错误。
+set -e
+cd "$(dirname "$0")/.."   # 切到项目根目录
+
 echo "Mildoc index Starting... "
 
 uv sync
 
+# MinIO 存储（本地开发）
+nohup uv run python -m mildoc_index.main --provider minio --mode listen >> mildoc_index/logs/mildoc_index.log 2>&1 &
 
-nohup uv run main.py --provider minio --mode listen >> mildoc_index.log 2>&1 &
+# 使用阿里云 OSS 作为存储（服务器）
+# nohup uv run python -m mildoc_index.main --provider oss --mode listen >> mildoc_index/logs/mildoc_index_oss.log 2>&1 &
 
-# 使用阿里云 OSS 作为存储
-# nohup uv run main.py --provider oss --mode listen >> mildoc_index.log 2>&1 &
-
-# 重建索引
-# uv run main.py --provider minio --mode full-refresh
-# 补建索引
-# uv run main.py --provider minio --mode backfill
+# 重建索引（全量）
+# uv run python -m mildoc_index.main --provider minio --mode full-refresh
+# 补建索引（增量补漏）
+# uv run python -m mildoc_index.main --provider minio --mode backfill

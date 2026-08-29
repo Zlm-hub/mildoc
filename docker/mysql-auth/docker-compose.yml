@@ -1,0 +1,30 @@
+# MilDoc 用户/记忆层专用 MySQL（独立于已有的 3306/3307 实例）
+# 端口映射到宿主机 3308（3307 被本机另一个未知凭据的 MySQL 占用）
+services:
+  mysql-auth:
+    image: mysql:8.0
+    container_name: mildoc_mysql_auth
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: mildoc123
+      MYSQL_DATABASE: mildoc_auth
+      MYSQL_CHARSET: utf8mb4
+      MYSQL_COLLATION: utf8mb4_unicode_ci
+      TZ: Asia/Shanghai
+    ports:
+      - "3308:3306"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-authentication-plugin=mysql_native_password
+    volumes:
+      - mysql_auth_data:/var/lib/mysql
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p*mildoc123"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  mysql_auth_data:

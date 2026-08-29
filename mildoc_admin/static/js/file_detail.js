@@ -59,35 +59,43 @@ class FileDetail {
         }
     }
 
-    // 下载文件
+    // 下载文件（fetch 带 JWT + blob，避免浏览器导航无法携带 Authorization 头）
     downloadFile() {
         const downloadBtn = document.getElementById('download-btn');
         const originalText = downloadBtn.textContent;
-        
+        const self = this;
+
         // 显示下载状态
         downloadBtn.textContent = '下载中...';
         downloadBtn.classList.add('downloading');
-        
+
         // 构建下载URL
         const downloadUrl = `/api/file/${this.filePath.split('/').map(part => encodeURIComponent(part)).join('/')}/download`;
-        
-        // 创建隐藏的下载链接
-        const link = document.createElement('a');
-        link.href = downloadUrl;
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        
-        // 触发下载
-        link.click();
-        
-        // 清理
-        document.body.removeChild(link);
-        
-        // 恢复按钮状态
-        setTimeout(() => {
-            downloadBtn.textContent = originalText;
-            downloadBtn.classList.remove('downloading');
-        }, 1000);
+
+        const token = localStorage.getItem('mildoc_token');
+        const headers = {};
+        if (token) headers['Authorization'] = 'Bearer ' + token;
+
+        fetch(downloadUrl, { headers })
+            .then(function (r) {
+                if (!r.ok) { throw new Error('HTTP ' + r.status); }
+                return r.blob();
+            })
+            .then(function (blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = decodeURIComponent(self.filePath.split('/').pop());
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+            })
+            .catch(function (e) { alert('下载失败：' + e.message); })
+            .finally(function () {
+                downloadBtn.textContent = originalText;
+                downloadBtn.classList.remove('downloading');
+            });
     }
 
     // 显示删除确认对话框
@@ -224,6 +232,9 @@ class FileDetail {
                 if (data.chunks && data.chunks.length > 0) {
                     this.renderChunks(data.chunks);
                 }
+                if (data.images && data.images.length > 0) {
+                    this.renderImages(data.images);
+                }
             })
             .catch(error => {
                 Utils.showError(fileInfoElement, error.message);
@@ -297,33 +308,93 @@ class FileDetail {
         fileInfoElement.innerHTML = html;
     }
 
-    // 渲染文件分片
+    // 渲染文件分片（含布局感知的内联图片，图文混排）
     renderChunks(chunks) {
         const chunksElement = document.getElementById('file-chunks');
         const chunksContent = document.getElementById('chunks-content');
-        
+
         if (chunks.length === 0) {
             chunksElement.style.display = 'none';
             return;
         }
 
         chunksElement.style.display = 'block';
-        
+
         let html = '';
         chunks.forEach((chunk, index) => {
             const chunkId = `chunk-${index}`;
+            const imgs = (chunk.images || []);
+            let imgHtml = '';
+            if (imgs.length > 0) {
+                imgHtml = '<div class="chunk-images">';
+                imgs.forEach((im) => {
+                    if (im.data_b64) {
+                        imgHtml += `<img src="data:image/png;base64,${im.data_b64}" class="chunk-inline-img" loading="lazy" alt="${(im.image_path || '').replace(/"/g, '')}" />`;
+                    }
+                });
+                imgHtml += '</div>';
+            }
+            const titleExtra = imgs.length ? ` · ${imgs.length} 图` : '';
             html += `
                 <div class="chunk-item">
                     <div class="chunk-header" onclick="fileDetail.toggleChunk('${chunkId}')">
-                        <div class="chunk-title">分片 ${index + 1} (${chunk.length} 字符)</div>
+                        <div class="chunk-title">分片 ${index + 1} (${chunk.length} 字符${titleExtra})</div>
                         <div class="chunk-toggle" id="${chunkId}-toggle">展开</div>
                     </div>
-                    <div class="chunk-content collapsed" id="${chunkId}">${this.escapeHtml(chunk.content)}</div>
+                    <div class="chunk-content collapsed" id="${chunkId}">${this.escapeHtml(chunk.content)}${imgHtml}</div>
                 </div>
             `;
         });
 
         chunksContent.innerHTML = html;
+    }
+
+    // 渲染文档图片（PDF 内嵌图 / 独立图片）
+    renderImages(images) {
+        const container = document.getElementById('doc-images');
+        const content = document.getElementById('images-content');
+        if (!container || !content) return;
+
+        if (images.length === 0) {
+            container.style.display = 'none';
+            return;
+        }
+
+        container.style.display = 'block';
+        let html = '';
+        images.forEach((img, idx) => {
+            const hasData = img.data_b64;
+            // content 为 VLM 描述；过长（>200字符）可能是误匹配的文本片段，截断显示
+            let desc = img.content ? this.escapeHtml(img.content) : '';
+            const isLongText = desc.length > 200;
+            if (isLongText) desc = desc.substring(0, 200) + '...';
+            // 从 image_path 提取页码信息，如 "doc.pdf#page3#img2" → "第 3 页"
+            const label = img.image_path ? this.escapeHtml(img.image_path) : `图片 ${idx + 1}`;
+            let pageInfo = '';
+            if (img.image_path && img.image_path.includes('#page')) {
+                const m = img.image_path.match(/#page(\d+)/);
+                if (m) pageInfo = `第 ${m[1]} 页`;
+            }
+
+            html += `<div class="doc-image-card">`;
+            if (hasData) {
+                html += `<img src="data:image/png;base64,${img.data_b64}" alt="${label}" class="doc-image-img" loading="lazy" />`;
+            } else {
+                html += `<div class="doc-image-placeholder"><span>图片数据不可用</span></div>`;
+            }
+            // 元信息栏：页码 + 文件路径
+            html += `<div class="doc-image-meta">`;
+            if (pageInfo) html += `<span class="meta-badge">${pageInfo}</span>`;
+            html += `<span class="meta-path">${label}</span>`;
+            html += `</div>`;
+            // 仅在有合理长度的描述时显示（VLM 生成的描述通常 < 200 字符）
+            if (desc && !isLongText) {
+                html += `<div class="doc-image-desc">${desc}</div>`;
+            }
+            html += `</div>`;
+        });
+
+        content.innerHTML = html;
     }
 
     // 切换分片展开/折叠

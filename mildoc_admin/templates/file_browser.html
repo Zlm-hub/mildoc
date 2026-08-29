@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 
-{% block title %}文件浏览 - Mildoc 管理后台{% endblock %}
+{% block title %}文件浏览 - MilDoc 管理后台{% endblock %}
 
 {% block content %}
 <div class="file-browser">
     <div class="file-browser-header">
         <div class="breadcrumb">
             <span class="breadcrumb-item">
-                <a href="{{ url_for('file_browser') }}" class="breadcrumb-link">根目录</a>
+                <a href="/files" class="breadcrumb-link">根目录</a>
             </span>
             <span id="breadcrumb-path"></span>
         </div>
@@ -17,7 +17,7 @@
             <button id="upload-btn" class="upload-btn">上传文件</button>
         </div>
     </div>
-    
+
     <!-- 文件上传对话框 -->
     <input type="file" id="file-input" multiple style="display: none;" accept="*/*">
 
@@ -35,5 +35,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/file_browser.js') }}"></script>
-{% endblock %} 
+<script src="/static/js/file_browser.js"></script>
+{% endblock %}
