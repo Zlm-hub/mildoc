@@ -95,6 +95,11 @@ def build_judge() -> tuple:
         openai_api_base=os.getenv("LLM_BASE_URL", ""),
         temperature=0,
         max_tokens=2048,
+        # qwen3 系列默认 enable_thinking=true，此时 DashScope 会拒绝 n>1 的采样请求
+        # （"The n parameter must be 1 when enable_thinking is true"），
+        # 而 RAGAS 部分指标（如 answer_relevancy）会请求 n=3 做多次采样 → 400。
+        # 评分是判别任务，不需要推理预算，显式关闭 thinking。
+        extra_body={"enable_thinking": False},
     )
     embeddings = _OpenAICompatEmbeddings(
         model=os.getenv("LLM_EMBEDDING_MODEL_NAME", ""),

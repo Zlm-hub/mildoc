@@ -149,5 +149,8 @@ mildoc_202601/
 
 ## 十、文档导航
 
+- [项目技术文档](docs/项目技术文档.md) — 系统架构、技术选型理由、数据模型、**难点复盘**、效果评估
 - [部署与启动指南](docs/部署与启动指南.md) — 两种部署方式、端口、初始化、FAQ
+- [RAG 评估报告](docs/RAG评估报告.md) — 16 条真实问答对的 RAGAS 评测结果与逐条明细
+- [多模态检索设计方案](docs/多模态检索设计方案.md) — 方案 B 设计稿
 - 模块 README：`mildoc_index` / `mildoc_admin` / `mildoc_memory` / `mildoc_web` / `mildoc_wxkf` / `mildoc_milvus` / `mildoc_rag_eval`
