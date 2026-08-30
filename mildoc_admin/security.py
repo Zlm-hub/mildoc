@@ -17,7 +17,15 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 # ---------- 配置 ----------
-SECRET_KEY = os.getenv("JWT_SECRET_KEY", "mildoc-dev-secret-change-me")
+# 安全要求：密钥必须由环境变量显式提供，绝不提供硬编码兜底值。
+# 未配置时用默认值签发 token = 任何人可伪造管理员 token，因此启动期直接拒绝（fail-fast）。
+SECRET_KEY = os.getenv("JWT_SECRET_KEY")
+if not SECRET_KEY:
+    raise RuntimeError(
+        "JWT_SECRET_KEY 未配置：请在 mildoc_admin/.env 中设置随机密钥"
+        "（如 `openssl rand -hex 24` 或 Python secrets.token_hex(24)）。"
+        "禁止使用默认/空密钥，否则 token 可被伪造。"
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("JWT_EXPIRE_MINUTES", "1440"))  # 默认 24h
 

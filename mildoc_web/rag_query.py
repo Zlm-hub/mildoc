@@ -342,20 +342,6 @@ class RAGQuery:
         self.vector_store = None  # hybrid 模式不用 LangChain vector store
         logger.info("Hybrid 检索模式初始化完成 (MilvusClient.hybrid_search)")
 
-    # ---- Hybrid 检索初始化（MilvusClient hybrid_search）----
-    def _init_hybrid_retriever(self) -> None:
-        _ensure_database()
-        uri = f"http://{_cfg('MILVUS_HOST')}:{_cfg('MILVUS_PORT')}"
-        self.milvus_client = MilvusClient(
-            uri=uri,
-            user=_cfg("MILVUS_USER"),
-            password=_cfg("MILVUS_PASSWORD"),
-            db_name=_cfg("MILVUS_DATABASE", "mildoc"),
-        )
-        self.collection_name = _cfg("MILVUS_COLLECTION", "mildoc_collection")
-        self.vector_store = None  # hybrid 模式不用 LangChain vector store
-        logger.info("Hybrid 检索模式初始化完成 (MilvusClient.hybrid_search)")
-
     # ------------------------------------------------------------------
     #  多轮上下文：指代消解（把"它怎么装？"改写成独立可检索的查询）
     # ------------------------------------------------------------------
@@ -649,76 +635,8 @@ class RAGQuery:
             return []
 
     # ------------------------------------------------------------------
-    #  Rerank + 阈值过滤（两种模式共用，两套输入格式适配）
+    #  Rerank + 阈值过滤（dict 格式输入）
     # ------------------------------------------------------------------
-
-    def _apply_rerank_and_filter(self, question: str,
-                                  docs) -> List[Dict[str, Any]]:
-        """Legacy 格式：LangChain Document 对象列表 → rerank → 过滤 → 统一 dict"""
-        if not docs:
-            return []
-
-        use_rerank = self.rerank_enabled
-        if not use_rerank or len(docs) <= 1:
-            # 无 rerank：直接取前 3
-            result = []
-            for i, d in enumerate(docs[:3]):
-                meta = d.metadata if hasattr(d, "metadata") else {}
-                result.append({
-                    "content": d.page_content,
-                    "doc_name": meta.get("doc_name", f"文档{i + 1}"),
-                    "doc_path_name": meta.get("doc_path_name", ""),
-                    "doc_type": meta.get("doc_type", "unknown"),
-                    "rerank_score": None,
-                })
-            return result
-
-        doc_contents = [d.page_content for d in docs]
-        rerank_top_n = min(5, len(docs))
-        reranked = _rerank_dashscope(
-            question, doc_contents, rerank_top_n,
-            self.rerank_api_key, self.rerank_model, self.rerank_endpoint,
-        )
-        if not reranked:
-            logger.warning("重排序失败，使用原始检索结果")
-            return [{"content": d.page_content,
-                     "doc_name": (d.metadata if hasattr(d, "metadata") else {}).get("doc_name", ""),
-                     "doc_path_name": (d.metadata if hasattr(d, "metadata") else {}).get("doc_path_name", ""),
-                     "doc_type": (d.metadata if hasattr(d, "metadata") else {}).get("doc_type", "unknown"),
-                     "rerank_score": None}
-                    for d in docs[:3]]
-
-        reranked_docs = []
-        for r in reranked:
-            idx = r["index"]
-            if 0 <= idx < len(docs):
-                original = docs[idx]
-                if hasattr(original, "metadata"):
-                    original.metadata["rerank_score"] = r["relevance_score"]
-                reranked_docs.append(original)
-
-        threshold = self.rerank_threshold
-        top_docs = reranked_docs[:3]
-        filtered = [
-            d for d in top_docs
-            if (d.metadata.get("rerank_score", 0) if hasattr(d, "metadata") else 0) >= threshold
-        ]
-        if filtered:
-            logger.info("重排+过滤后选择 %d 个文档", len(filtered))
-            return [
-                {"content": d.page_content,
-                 "doc_name": d.metadata.get("doc_name", ""),
-                 "doc_path_name": d.metadata.get("doc_path_name", ""),
-                 "doc_type": d.metadata.get("doc_type", "unknown"),
-                 "rerank_score": d.metadata.get("rerank_score")}
-                for d in filtered
-            ]
-        else:
-            highest = (top_docs[0].metadata.get("rerank_score", 0)
-                       if top_docs and hasattr(top_docs[0], "metadata") else 0)
-            logger.warning("知识库无相关内容：最高相关性 %.4f < 阈值 %.4f", highest, threshold)
-            # 返回空列表让上层返回"转人工"
-            return []
 
     def _apply_rerank_and_filter_dict(self, question: str,
                                        docs: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -776,7 +694,7 @@ def query_question(question: str, history: Optional[List[Dict[str, str]]] = None
         try:
             _service = RAGQuery()
         except Exception as e:  # noqa: BLE001
-            logger.error("RAG 问答层初始化失败: %e", exc_info=e)
+            logger.error("RAG 问答层初始化失败: %s", e, exc_info=True)
             return {
                 "success": False,
                 "answer": "知识库服务暂未就绪，请确认 Milvus 已启动且知识库已入库。",

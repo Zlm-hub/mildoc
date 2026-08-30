@@ -16,6 +16,7 @@ import logging
 import os
 from fastapi import APIRouter, Request, Depends, HTTPException
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 from . import memory_store as store
 from . import memory_rag as rag
@@ -70,26 +71,17 @@ async def chat_user_required(user: dict = Depends(get_current_user)) -> dict:
     return user
 
 
-@memory_router.post("/api/chat")
-async def api_chat(request: Request, user: dict = Depends(chat_user_required)):
-    try:
-        data = await request.json()
-    except Exception:
-        data = {}
-    question = (data.get("message") or "").strip()
-    conversation_id = data.get("conversation_id")
-    cid = user["owner_id"]
+def _chat_pipeline(cid: int, question: str, conversation_id):
+    """聊天的完整阻塞流水线：会话校验/创建 → 读历史 → 存用户问题 → RAG → 存回复。
 
-    if not question:
-        return JSONResponse({"success": False, "answer": "", "error": "请输入您的问题", "sources": []}, status_code=400)
-
+    全程是同步阻塞 IO（MySQL + Milvus 检索 + 多次 LLM 调用），
+    由调用方通过 run_in_threadpool 放进线程池执行，避免卡住主事件循环。
+    返回 {"status": int, "body": dict}，status 供路由层设置 HTTP 状态码。
+    """
     if conversation_id:
-        try:
-            conversation_id = int(conversation_id)
-        except (TypeError, ValueError):
-            return JSONResponse({"success": False, "answer": "", "error": "会话 ID 格式错误", "sources": []}, status_code=400)
         if not store.get_conversation(cid, conversation_id):
-            return JSONResponse({"success": False, "answer": "", "error": "会话不存在或无权访问", "sources": []}, status_code=404)
+            return {"status": 404,
+                    "body": {"success": False, "answer": "", "error": "会话不存在或无权访问", "sources": []}}
     else:
         conversation_id = store.create_conversation(cid, title=question[:30])
 
@@ -107,7 +99,37 @@ async def api_chat(request: Request, user: dict = Depends(chat_user_required)):
         store.add_message(conversation_id, cid, "assistant", answer, sources, image_map)
 
     result["conversation_id"] = conversation_id
-    return JSONResponse(result)
+    return {"status": 200, "body": result}
+
+
+@memory_router.post("/api/chat")
+async def api_chat(request: Request, user: dict = Depends(chat_user_required)):
+    """客户问答入口。
+
+    关键设计：路由本身是 async（只做非阻塞的请求体解析与会话 ID 校验），
+    真正的重活（MySQL 读写 + Milvus 检索 + LLM 生成）通过 run_in_threadpool
+    放进线程池执行——不占用主事件循环，多个客户可同时提问互不阻塞。
+    """
+    try:
+        data = await request.json()
+    except Exception:
+        data = {}
+    question = (data.get("message") or "").strip()
+    conversation_id = data.get("conversation_id")
+    cid = user["owner_id"]
+
+    if not question:
+        return JSONResponse({"success": False, "answer": "", "error": "请输入您的问题", "sources": []}, status_code=400)
+
+    if conversation_id:
+        try:
+            conversation_id = int(conversation_id)
+        except (TypeError, ValueError):
+            return JSONResponse({"success": False, "answer": "", "error": "会话 ID 格式错误", "sources": []}, status_code=400)
+
+    # 阻塞流水线进线程池
+    outcome = await run_in_threadpool(_chat_pipeline, cid, question, conversation_id)
+    return JSONResponse(outcome["body"], status_code=outcome["status"])
 
 
 @memory_router.get("/api/conversations")

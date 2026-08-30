@@ -29,6 +29,13 @@ if _PROJECT_ROOT not in sys.path:
 
 from dotenv import load_dotenv, find_dotenv
 
+# 显式加载本模块 .env（绝对路径，避免从项目根目录启动 uvicorn 时找不到 mildoc_admin/.env）
+# 注意：必须在 import mildoc_admin.security / mildoc_memory 之前，
+# 否则 JWT_SECRET_KEY 等配置在 security 模块导入时读不到（fail-fast 会直接拒绝启动）。
+_ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
+if os.path.exists(_ENV_PATH):
+    load_dotenv(_ENV_PATH, override=False)
+
 # 客户管理数据源（与 mildoc_memory 共用 MySQL mildoc_auth 库）
 try:
     from mildoc_admin import db_auth as customer_db
@@ -40,6 +47,10 @@ except Exception as _e:  # noqa: BLE001
 try:
     from mildoc_memory import memory_router, CHAT_DIST, ADMIN_OWNER_ID, memory_store
     from mildoc_admin.security import create_access_token, get_current_user, require_role
+except RuntimeError:
+    # 配置类错误（如 JWT_SECRET_KEY 缺失）必须暴露出来，禁止静默降级：
+    # 带着坏配置启动 = 登录/鉴权全链路失效，比直接报错更危险。
+    raise
 except Exception as _e:  # noqa: BLE001
     memory_router = None
     CHAT_DIST = None
@@ -47,11 +58,6 @@ except Exception as _e:  # noqa: BLE001
     memory_store = None
     create_access_token = None
     print(f"[warn] 聊天记忆模块/安全模块未加载：{_e}")
-
-# 显式加载本模块 .env（绝对路径，避免从项目根目录启动 uvicorn 时找不到 mildoc_admin/.env）
-_ENV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-if os.path.exists(_ENV_PATH):
-    load_dotenv(_ENV_PATH, override=False)
 
 
 # ---------- 配置 ----------
